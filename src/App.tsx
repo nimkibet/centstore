@@ -178,13 +178,26 @@ function App() {
   const [flashRef] = useEmblaCarousel({ loop: false, align: 'start', slidesToScroll: 1 })
 
 
+  // Routing Views & Authentication State
+  const [currentUser, setCurrentUser] = useState<{ email: string; role: 'admin' | 'user'; name: string; password?: string } | null>(() => {
+    try {
+      const saved = localStorage.getItem('centstore_current_user')
+      return saved ? JSON.parse(saved) : null
+    } catch {
+      return null
+    }
+  })
+
   // Database Products state
   const [dbProducts, setDbProducts] = useState<Product[]>([])
   
   // Shopping Cart & App State
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
-      const saved = localStorage.getItem('centstore_cart')
+      const savedUser = localStorage.getItem('centstore_current_user')
+      const user = savedUser ? JSON.parse(savedUser) : null
+      const key = user ? `centstore_cart_${user.email}` : 'centstore_cart'
+      const saved = localStorage.getItem(key)
       return saved ? JSON.parse(saved) : []
     } catch {
       return []
@@ -193,7 +206,10 @@ function App() {
   const [isCartOpen, setIsCartOpen] = useState(false)
   const [likedProducts, setLikedProducts] = useState<number[]>(() => {
     try {
-      const saved = localStorage.getItem('centstore_wishlist')
+      const savedUser = localStorage.getItem('centstore_current_user')
+      const user = savedUser ? JSON.parse(savedUser) : null
+      const key = user ? `centstore_wishlist_${user.email}` : 'centstore_wishlist'
+      const saved = localStorage.getItem(key)
       return saved ? JSON.parse(saved) : []
     } catch {
       return []
@@ -205,10 +221,7 @@ function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
-
-  // Routing Views & Authentication State
   const [currentView, setCurrentView] = useState<'showroom' | 'login' | 'admin' | 'signup' | 'otp-verify'>('showroom')
-  const [currentUser, setCurrentUser] = useState<{ email: string; role: 'admin' | 'user'; name: string; password?: string } | null>(null)
   const [users, setUsers] = useState<{ email: string; role: 'admin' | 'user'; name: string; password?: string }[]>([
     { email: 'admin@centstores.co.ke', role: 'admin', name: 'Executive Admin', password: 'admin123' },
     { email: 'user@centstores.co.ke', role: 'user', name: 'Premium Client', password: 'user123' },
@@ -305,12 +318,98 @@ function App() {
   }, [])
 
   useEffect(() => {
-    localStorage.setItem('centstore_cart', JSON.stringify(cart))
-  }, [cart])
+    if (currentUser) {
+      localStorage.setItem('centstore_current_user', JSON.stringify(currentUser))
+    } else {
+      localStorage.removeItem('centstore_current_user')
+    }
+  }, [currentUser])
 
   useEffect(() => {
-    localStorage.setItem('centstore_wishlist', JSON.stringify(likedProducts))
-  }, [likedProducts])
+    if (currentUser) {
+      localStorage.setItem(`centstore_cart_${currentUser.email}`, JSON.stringify(cart))
+    } else {
+      localStorage.setItem('centstore_cart', JSON.stringify(cart))
+    }
+  }, [cart, currentUser])
+
+  useEffect(() => {
+    if (currentUser) {
+      localStorage.setItem(`centstore_wishlist_${currentUser.email}`, JSON.stringify(likedProducts))
+    } else {
+      localStorage.setItem('centstore_wishlist', JSON.stringify(likedProducts))
+    }
+  }, [likedProducts, currentUser])
+
+  // Synchronize and merge cart & wishlist when user logs in/out
+  useEffect(() => {
+    if (currentUser) {
+      const userEmail = currentUser.email
+      
+      // Load guest data
+      let guestCart: CartItem[] = []
+      let guestWishlist: number[] = []
+      try {
+        const gc = localStorage.getItem('centstore_cart')
+        if (gc) guestCart = JSON.parse(gc)
+        const gw = localStorage.getItem('centstore_wishlist')
+        if (gw) guestWishlist = JSON.parse(gw)
+      } catch (e) {
+        console.error(e)
+      }
+
+      // Load user-specific data
+      let userCart: CartItem[] = []
+      let userWishlist: number[] = []
+      try {
+        const uc = localStorage.getItem(`centstore_cart_${userEmail}`)
+        if (uc) userCart = JSON.parse(uc)
+        const uw = localStorage.getItem(`centstore_wishlist_${userEmail}`)
+        if (uw) userWishlist = JSON.parse(uw)
+      } catch (e) {
+        console.error(e)
+      }
+
+      // Merge Cart
+      const mergedCart = [...userCart]
+      guestCart.forEach(gItem => {
+        const existingIdx = mergedCart.findIndex(uItem => uItem.id === gItem.id)
+        if (existingIdx > -1) {
+          mergedCart[existingIdx].quantity += gItem.quantity
+        } else {
+          mergedCart.push(gItem)
+        }
+      })
+
+      // Merge Wishlist
+      const mergedWishlist = Array.from(new Set([...userWishlist, ...guestWishlist]))
+
+      // Save merged to user storage
+      localStorage.setItem(`centstore_cart_${userEmail}`, JSON.stringify(mergedCart))
+      localStorage.setItem(`centstore_wishlist_${userEmail}`, JSON.stringify(mergedWishlist))
+
+      // Clear guest storage
+      localStorage.removeItem('centstore_cart')
+      localStorage.removeItem('centstore_wishlist')
+
+      // Update React state
+      setCart(mergedCart)
+      setLikedProducts(mergedWishlist)
+    } else {
+      // User logged out
+      // Reset React state to load new/empty guest data
+      let guestCart: CartItem[] = []
+      let guestWishlist: number[] = []
+      try {
+        const gc = localStorage.getItem('centstore_cart')
+        if (gc) guestCart = JSON.parse(gc)
+        const gw = localStorage.getItem('centstore_wishlist')
+        if (gw) guestWishlist = JSON.parse(gw)
+      } catch {}
+      setCart(guestCart)
+      setLikedProducts(guestWishlist)
+    }
+  }, [currentUser])
 
   // Show login promo pop-up once per session
   useEffect(() => {
@@ -368,13 +467,20 @@ function App() {
   }
 
   const updateQuantity = (id: number, delta: number) => {
-    setCart(prev => prev.map(item => {
-      if (item.id === id) {
-        const newQty = item.quantity + delta
-        return newQty > 0 ? { ...item, quantity: newQty } : item
+    setCart(prev => {
+      const updated = prev.map(item => {
+        if (item.id === id) {
+          return { ...item, quantity: item.quantity + delta }
+        }
+        return item
+      })
+      const filtered = updated.filter(item => item.quantity > 0)
+      const removedItem = prev.find(item => item.id === id && item.quantity + delta <= 0)
+      if (removedItem) {
+        showToast(`Removed "${removedItem.title}" from cart.`)
       }
-      return item
-    }))
+      return filtered
+    })
   }
 
   const removeFromCart = (id: number, title: string) => {
@@ -722,9 +828,10 @@ function App() {
                             <h4 className="text-xs font-bold text-slate-850 line-clamp-2 leading-relaxed">{item.title}</h4>
                             <button 
                               onClick={() => toggleLike(item.id, item.title)}
-                              className="text-pink-500 hover:text-pink-600 p-0.5 transition-colors"
+                              className="text-slate-500 hover:text-red-400 p-0.5 transition-colors"
+                              title="Remove from Wishlist"
                             >
-                              <Heart className="w-4 h-4 fill-pink-500" />
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
                           <span className="text-[10px] text-slate-500 font-semibold uppercase">{item.brand} • {item.storage || 'Standard'}</span>
