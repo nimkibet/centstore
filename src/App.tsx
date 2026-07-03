@@ -182,9 +182,24 @@ function App() {
   const [dbProducts, setDbProducts] = useState<Product[]>([])
   
   // Shopping Cart & App State
-  const [cart, setCart] = useState<CartItem[]>([])
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('centstore_cart')
+      return saved ? JSON.parse(saved) : []
+    } catch {
+      return []
+    }
+  })
   const [isCartOpen, setIsCartOpen] = useState(false)
-  const [likedProducts, setLikedProducts] = useState<number[]>([])
+  const [likedProducts, setLikedProducts] = useState<number[]>(() => {
+    try {
+      const saved = localStorage.getItem('centstore_wishlist')
+      return saved ? JSON.parse(saved) : []
+    } catch {
+      return []
+    }
+  })
+  const [isWishlistOpen, setIsWishlistOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -288,6 +303,14 @@ function App() {
     fetchSettings()
     fetchUsers()
   }, [])
+
+  useEffect(() => {
+    localStorage.setItem('centstore_cart', JSON.stringify(cart))
+  }, [cart])
+
+  useEffect(() => {
+    localStorage.setItem('centstore_wishlist', JSON.stringify(likedProducts))
+  }, [likedProducts])
 
   // Show login promo pop-up once per session
   useEffect(() => {
@@ -471,6 +494,7 @@ function App() {
   // Totals calculations
   const cartTotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0)
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0)
+  const wishlistItems = dbProducts.filter(p => likedProducts.includes(p.id))
 
   // Filters application
   const filteredProducts = dbProducts.filter(product => {
@@ -664,6 +688,126 @@ function App() {
         </div>
       )}
 
+      {/* WISHLIST DRAWER SIDEBAR */}
+      {isWishlistOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsWishlistOpen(false)}></div>
+          <div className="relative w-full max-w-md bg-white h-full shadow-2xl flex flex-col justify-between py-6 px-4 sm:px-6 z-10 border-l border-slate-200 animate-in slide-in-from-right duration-300">
+            <div>
+              <div className="flex justify-between items-center pb-4 border-b border-slate-200">
+                <div className="flex items-center gap-2">
+                  <Heart className="w-6 h-6 text-pink-500 fill-pink-500/10" />
+                  <span className="text-lg font-black text-slate-900">Wishlist</span>
+                  <span className="px-2 py-0.5 bg-pink-500/10 text-pink-400 text-xs font-semibold rounded-full">
+                    {likedProducts.length} Items
+                  </span>
+                </div>
+                <button onClick={() => setIsWishlistOpen(false)} className="p-1.5 text-slate-600 hover:text-slate-850 rounded-lg hover:bg-slate-100">
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              {/* Items List */}
+              <div className="mt-6 space-y-4 overflow-y-auto max-h-[calc(100vh-280px)] pr-2 scrollbar-thin">
+                {wishlistItems.length > 0 ? (
+                  wishlistItems.map((item) => (
+                    <div key={item.id} className="flex gap-4 p-3 bg-slate-50 border border-slate-200/60 rounded-xl hover:border-slate-200 transition-all">
+                      <div className="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 bg-white border border-slate-200/60">
+                        <ProductImage src={item.imageUrl} alt={item.title} brand={item.brand} category="" />
+                      </div>
+                      
+                      <div className="flex-1 flex flex-col justify-between">
+                        <div>
+                          <div className="flex justify-between items-start gap-1">
+                            <h4 className="text-xs font-bold text-slate-850 line-clamp-2 leading-relaxed">{item.title}</h4>
+                            <button 
+                              onClick={() => toggleLike(item.id, item.title)}
+                              className="text-pink-500 hover:text-pink-600 p-0.5 transition-colors"
+                            >
+                              <Heart className="w-4 h-4 fill-pink-500" />
+                            </button>
+                          </div>
+                          <span className="text-[10px] text-slate-500 font-semibold uppercase">{item.brand} • {item.storage || 'Standard'}</span>
+                        </div>
+
+                        <div className="flex justify-between items-center pt-2">
+                          <span className="text-sm font-black text-blue-400">
+                            KSh {item.price.toLocaleString()}
+                          </span>
+                          
+                          <button 
+                            onClick={() => {
+                              addToCart(item)
+                            }}
+                            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-[10px] rounded-lg transition-all"
+                          >
+                            Add to Cart
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-center py-16 text-slate-500 space-y-4">
+                    <Heart className="w-16 h-16 text-slate-700 mx-auto" />
+                    <p className="text-sm font-medium">Your wishlist is empty.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Subtotal Checkout actions */}
+            {wishlistItems.length > 0 && (
+              <div className="border-t border-slate-200 pt-6 space-y-4 bg-white">
+                <div className="flex gap-4">
+                  <button
+                    onClick={() => {
+                      setCart(prev => {
+                        let newCart = [...prev]
+                        wishlistItems.forEach(item => {
+                          const existingIndex = newCart.findIndex(c => c.id === item.id)
+                          if (existingIndex > -1) {
+                            newCart[existingIndex] = {
+                              ...newCart[existingIndex],
+                              quantity: newCart[existingIndex].quantity + 1
+                            }
+                          } else {
+                            newCart.push({
+                              id: item.id,
+                              title: item.title,
+                              price: item.price,
+                              imageUrl: item.imageUrl,
+                              brand: item.brand,
+                              storage: item.storage || 'Standard',
+                              quantity: 1
+                            })
+                          }
+                        })
+                        return newCart
+                      })
+                      showToast(`Added all items from wishlist to cart!`)
+                    }}
+                    className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 active:scale-95"
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    Add All to Cart
+                  </button>
+                  <button
+                    onClick={() => {
+                      setLikedProducts([])
+                      showToast("Wishlist cleared.")
+                    }}
+                    className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs rounded-xl uppercase tracking-wider transition-all flex items-center justify-center gap-2 active:scale-95 border border-slate-200"
+                  >
+                    Clear All
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* HEADER SECTION */}
       <header className="sticky top-0 z-40 bg-slate-50/90 backdrop-blur-md border-b border-slate-200/80 shadow-xl shadow-black/10">
         <div className="max-w-[1184px] mx-auto px-4 h-16 sm:h-20 flex items-center justify-between gap-4">
@@ -743,6 +887,18 @@ function App() {
                 <span>Login</span>
               </button>
             )}
+
+            {/* Wishlist Trigger */}
+            <button 
+              onClick={() => setIsWishlistOpen(true)}
+              className="flex items-center gap-2 py-2 px-3 bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 hover:text-pink-300 rounded-xl font-bold text-xs border border-pink-500/20 hover:border-pink-500/30 transition-all relative"
+            >
+              <Heart className="w-4.5 h-4.5 fill-pink-500/10" />
+              <span className="hidden sm:inline">Wishlist</span>
+              <span className="px-1.5 py-0.5 bg-pink-500 text-white font-black rounded-md text-[9px]">
+                {likedProducts.length}
+              </span>
+            </button>
 
             {/* Cart Trigger */}
             <button 
