@@ -17,7 +17,7 @@ If we analyze the project from a ground-up development perspective, we have engi
     *   `POST /api/products`: Accepts new item properties, assigns a unique ID, appends the record, and rewrites the database file.
     *   `PATCH /api/products/:id/flash`: Toggles the `isFlashSale` boolean flags directly inside the database.
     *   `DELETE /api/products/:id`: Filters out the target item by ID and persists the updated catalog file.
-*   **Fail-Safe Offline Mode**: Configured the React client to detect backend server presence. If the API backend is offline, the client seamlessly falls back to a static catalog seeder (`mockJumia.js`) so the application remains browseable.
+*   **Fail-Safe Offline Mode**: Configured the React client to detect backend server presence. If the API backend is offline, the client seamlessly falls back to a static catalog seeder (`mockCentstore.js`) so the application remains browseable.
 
 ---
 

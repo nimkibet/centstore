@@ -30,7 +30,7 @@ import {
 } from 'lucide-react'
 
 // Import fallback static data in case backend server is offline
-import { categories, products as staticProducts } from './data/mockJumia.js'
+import { categories, products as staticProducts } from './data/mockCentstore.js'
 import AdminPanel from './AdminPanel'
 
 // --- REBRANDING CONFIGURATION ---
@@ -225,6 +225,7 @@ function App() {
       imageUrl: string
       tag: string
       buttonText: string
+      badge?: string
     }>
   }>({
     usdToKesRate: 130,
@@ -1710,7 +1711,7 @@ function App() {
 
       </main>
 
-      {/* CLEAN LUXURY FOOTER (NO JUMIA CORPORATE ACCORDIONS) */}
+      {/* CLEAN LUXURY FOOTER (NO CENTSTORE CORPORATE ACCORDIONS) */}
       <footer className="bg-slate-900 text-slate-400 mt-12 border-t border-slate-850">
         <div className="max-w-[1184px] mx-auto px-4 py-12 grid grid-cols-2 md:grid-cols-4 gap-8 text-xs">
           <div className="space-y-3">
