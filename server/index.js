@@ -152,6 +152,15 @@ const seedDatabase = async () => {
   }
 };
 
+// Health check endpoints
+app.get('/', (req, res) => {
+  res.status(200).json({ status: 'healthy', message: 'Cent Store Backend API is running' });
+});
+
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'healthy' });
+});
+
 // --- AUTHENTICATION API ROUTES ---
 app.post('/api/auth/register', authLimiter, register);
 app.post('/api/auth/verify-otp', authLimiter, verifyOTP);
@@ -452,6 +461,6 @@ app.put('/api/orders/:id/status', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`Backend server is running on http://localhost:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Backend server is running on http://0.0.0.0:${PORT}`);
 });
