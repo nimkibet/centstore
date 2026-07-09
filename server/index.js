@@ -461,6 +461,22 @@ app.put('/api/orders/:id/status', async (req, res) => {
   }
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Backend server is running on http://0.0.0.0:${PORT}`);
+const ports = new Set([
+  parseInt(PORT),
+  5000,
+  3000,
+  8080
+].filter(Boolean));
+
+ports.forEach((p) => {
+  try {
+    const server = app.listen(p, '0.0.0.0', () => {
+      console.log(`Backend server is running on http://0.0.0.0:${p}`);
+    });
+    server.on('error', (err) => {
+      console.warn(`Could not listen on port ${p}: ${err.message}`);
+    });
+  } catch (err) {
+    console.warn(`Failed to start server on port ${p}: ${err.message}`);
+  }
 });
